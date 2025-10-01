@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Боевой дэшборд — 1920×1080</title>
+<meta name="viewport" content="width=1920, initial-scale=1.0">
+<style>
+  :root{--bg:#0f0f12;--panel:#15161a;--muted:#7b7f88;--accent:#2f4fd4;--player:#2f4fd4;--npc:#d44f2f;--boss:#d42f8b;}
+  body{margin:0;font-family:Inter,Arial,Helvetica,sans-serif;background:var(--bg);color:#eee}
+  header{padding:12px 18px;background:linear-gradient(90deg,#0b0b0d, #111);}
+  h1{margin:0;font-size:18px}
+  .wrap{display:flex;height:calc(100vh - 56px);}
+  /* left tracker */
+  .left{width:320px;border-right:1px solid #222;padding:12px;box-sizing:border-box;background:#0f1113;overflow:auto}
+  .left h3{margin:6px 0 8px 0}
+  .tracker-row{padding:6px 8px;margin:4px 0;border-radius:6px;background:#0b0c0e;display:flex;justify-content:space-between;align-items:center;font-size:14px;cursor:pointer}
+  .tracker-row.active{background:linear-gradient(90deg,#26305a,#1a2348)}
+  .tracker-row.player{background:#151f33}
+  .tracker-row.npc{background:#331915}
+  .tracker-row.boss{background:#33152a}
+  .tracker-controls{display:flex;gap:6px;margin-top:8px}
+  button{background:#222;border:1px solid #2b2b2b;color:#ddd;padding:6px 8px;border-radius:6px;cursor:pointer;transition:all 0.1s ease}
+  button:hover{background:#2a2a2a}
+  button:active{transform:translateY(1px)}
+  button.small{padding:4px 6px;font-size:13px}
+  button.danger{background:#5a1a1a;border-color:#7a2a2a}
+  button.danger:hover{background:#6a2a2a}
+  button.success{background:#1a5a2a;border-color:#2a7a3a}
+  button.success:hover{background:#2a6a3a}
+  .center{flex:1;display:flex;flex-direction:column;padding:12px;box-sizing:border-box;overflow:hidden}
+  .topbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+  .controls{display:flex;gap:8px;align-items:center}
+  .table-wrap{flex:1;overflow:auto;background:var(--panel);padding:8px;border-radius:8px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{border:1px solid #222;padding:6px;vertical-align:middle;text-align:center}
+  th{background:#111;font-weight:600;color:#ddd;position:sticky;top:0;z-index:2}
+  .row-active{background:linear-gradient(90deg,#222532,#161827)!important}
+  .player-row{background:#151f33}
+  .npc-row{background:#331915}
+  .boss-row{background:#33152a}
+  .hp-bar,.mp-bar{width:180px;height:14px;background:#26272b;border-radius:6px;display:inline-block;position:relative;cursor:pointer}
+  .hp-fill,.mp-fill{height:100%;border-radius:6px 0 0 6px;transition:width .25s linear}
+  .hp-fill{background:linear-gradient(90deg,#3db04a,#2d7a2f)}
+  .hp-fill.warn{background:linear-gradient(90deg,#f0a600,#d06b00)}
+  .hp-fill.crit{background:linear-gradient(90deg,#e94141,#b12b2b)}
+  .mp-fill{background:linear-gradient(90deg,#3aa0ff,#196fa8)}
+  .small{font-size:12px;color:var(--muted)}
+  .actions-row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+  .actions-row button{padding:6px 8px}
+  #log{height:170px;overflow:auto;background:#0b0b0c;border-top:1px solid #222;padding:8px;font-size:13px}
+  .modal, .overlay{display:none}
+  .overlay{position:fixed;left:0;top:0;width:100%;height:100%;background:rgba(0,0,0,.6);z-index:30}
+  .modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;background:#131316;padding:14px;border-radius:8px;border:1px solid #2a2a33;min-width:520px;max-width:90%;}
+  .modal h3{margin:4px 0 8px 0}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  input[type="text"],input[type="number"],select,textarea{background:#0d0d0f;border:1px solid #222;color:#eee;padding:6px;border-radius:6px;width:100%;box-sizing:border-box}
+  .list{max-height:160px;overflow:auto;border:1px solid #222;padding:6px;background:#0d0d0f;border-radius:6px}
+  .status-chip{display:inline-block;padding:4px 8px;border-radius:12px;background:#20232a;margin:3px;margin-right:6px}
+  .muted{color:#9aa0ae}
+  .dead{opacity:0.6;background:#3a1a1a!important}
+  .quick-actions{display:flex;gap:4px;margin-top:4px}
+  .quick-actions button{font-size:11px;padding:3px 5px}
+  .stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:4px}
+  .stat-item{display:flex;justify-content:space-between;font-size:11px}
+  .effect-item{background:#1a1a22;padding:6px;margin:4px 0;border-radius:4px;border:1px solid #2a2a33}
+  .effect-controls{display:flex;gap:4px;margin-top:4px}
+  .boss-damage{font-size:16px;font-weight:bold;color:#ff6b6b;padding:8px;background:#2a1a1a;border-radius:4px}
+  .duration-inputs{display:flex;gap:8px;margin-top:8px}
+  .duration-inputs input{width:80px}
+  .target-section{margin-bottom:12px;border:1px solid #2a2a33;padding:8px;border-radius:6px}
+  .death-saves{display:flex;gap:4px;margin-top:4px}
+  .death-save{width:16px;height:16px;border-radius:50%;border:1px solid #444;background:#222}
+  .death-save.success{background:#3db04a}
+  .death-save.fail{background:#e94141}
+</style>
+</head>
+<body>
+<header><h1>Боевой дэшборд — второй экран (1920×1080)</h1></header>
+
+<div class="wrap">
+  <div class="left">
+    <h3>Трекер инициативы</h3>
+    <div id="trackerList"></div>
+    <div class="tracker-controls">
+      <button onclick="prevTurn()" class="small">◀</button>
+      <button onclick="nextTurn()" class="small">▶</button>
+      <button onclick="endRound()" class="small">Закончить раунд</button>
+    </div>
+    <div style="margin-top:10px">
+      <div>Раунд: <span id="roundCounter">1</span></div>
+      <div style="margin-top:8px">
+        <button onclick="resetRounds()" class="small">Новый бой (обнулить раунды)</button>
+      </div>
+    </div>
+    <hr style="border-color:#15161a;margin:10px 0">
+    <div class="small muted">Управление:</div>
+    <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
+      <button onclick="addParticipant()">+ Участник</button>
+      <button onclick="saveState()">Сохранить (локально)</button>
+      <button onclick="loadState()">Загрузить (локально)</button>
+    </div>
+  </div>
+
+  <div class="center">
+    <div class="topbar">
+      <div class="controls small muted">Добавь персонажей справа, редактируй инициативу, HP/MP кликом</div>
+      <div class="controls">
+        <button onclick="shortRest()">Короткий отдых</button>
+        <button onclick="longRest()">Длинный отдых</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table id="battleTable">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Иниц.</th>
+            <th>Имя</th>
+            <th>Фракция</th>
+            <th>HP</th>
+            <th>MP</th>
+            <th>Характеристики</th>
+            <th>AC/Навыки</th>
+            <th>Атаки</th>
+            <th>Умения</th>
+            <th>Заклинания</th>
+            <th>Состояния</th>
+            <th>Упр.</th>
+          </tr>
+        </thead>
+        <tbody id="battleBody"></tbody>
+      </table>
+    </div>
+
+    <div id="log"><strong>Лог:</strong></div>
+  </div>
+</div>
+
+<!-- Overlays / Modals -->
+<div class="overlay" id="overlay"></div>
+
+<div class="modal" id="actionModal">
+  <h3 id="actionTitle">Действие: <span id="actionNameDisplay"></span></h3>
+  <div style="margin-bottom:8px" class="small muted">Актёр: <span id="actorName"></span></div>
+  
+  <div style="margin-bottom:8px">
+    <label>Выбрать цели (можно несколько):</label>
+    <div id="targetsList" class="list"></div>
+  </div>
+
+  <div id="targetSections">
+    <!-- Динамически заполняется для каждой цели -->
+  </div>
+
+  <div style="display:flex;gap:8px;justify-content:flex-end">
+    <button onclick="applyActionModal()">Применить действие</button>
+    <button onclick="closeModal()">Отмена</button>
+  </div>
+</div>
+
+<!-- Effect editor modal -->
+<div class="modal" id="effectModal">
+  <h3>Добавить эффект для цели: <span id="effectTargetName"></span></h3>
+  <div style="margin-bottom:8px">
+    <label>Тип эффекта:</label>
+    <select id="effectType" onchange="onEffectTypeChange()">
+      <option value="damage">Урон</option>
+      <option value="heal">Лечение</option>
+      <option value="mp_restore">Восстановление MP</option>
+      <option value="status_add">Наложение статуса</option>
+      <option value="status_remove">Снятие статуса</option>
+      <option value="push">Толчок</option>
+      <option value="grapple">Захват</option>
+      <option value="prone">Опустить ниц</option>
+      <option value="resurrect">Воскрешение</option>
+    </select>
+  </div>
+
+  <div id="effectParams">
+    <!-- Динамически заполняется -->
+  </div>
+
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+    <button onclick="saveEffect()">Сохранить эффект</button>
+    <button onclick="closeEffectModal()">Отмена</button>
+  </div>
+</div>
+
+<!-- Ability editor modal -->
+<div class="modal" id="abilityModal">
+  <h3 id="abilityTitle">Редактор действий</h3>
+  <div class="grid">
+    <div>
+      <label>Название</label>
+      <input id="abName" type="text">
+    </div>
+    <div>
+      <label>Тип</label>
+      <select id="abType">
+        <option value="attack">Атака</option>
+        <option value="ability">Умение</option>
+        <option value="spell">Заклинание</option>
+        <option value="other">Другое</option>
+      </select>
+    </div>
+    <div>
+      <label>КД (раунды)</label>
+      <input id="abCD" type="number" min="0" value="0">
+    </div>
+    <div>
+      <label>Раз за бой</label>
+      <select id="abOnce"><option value="0">Нет</option><option value="1">Да</option></select>
+    </div>
+    <div style="grid-column:1/3">
+      <label>Описание</label>
+      <textarea id="abDescription" rows="3"></textarea>
+    </div>
+  </div>
+  <div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px">
+    <button onclick="saveAbility()">Сохранить</button>
+    <button onclick="closeAbilityModal()">Отмена</button>
+  </div>
+</div>
+
+<!-- Death Save modal -->
+<div class="modal" id="deathSaveModal">
+  <h3>Спасбросок от смерти: <span id="deathSaveName"></span></h3>
+  <div style="margin-bottom:12px">
+    <label>Результат спасброска:</label>
+    <select id="deathSaveResult">
+      <option value="success">Успех</option>
+      <option value="fail">Провал</option>
+      <option value="crit">Крит успех</option>
+      <option value="critfail">Крит провал</option>
+    </select>
+  </div>
+  <div style="display:flex;gap:8px;justify-content:flex-end">
+    <button onclick="applyDeathSave()">Применить</button>
+    <button onclick="closeDeathSaveModal()">Отмена</button>
+  </div>
+</div>
+
+<script>
+/* ====== Data model ====== */
+let battle = [];
+let currentIndex = 0;
+let roundCounter = 1;
+let currentEditingEffect = null;
+let currentAction = null;
+let currentEffectTarget = null;
+let currentDeathSaveTarget = null;
+
+// Для отслеживания длительностей в ходах
+let totalTurns = 0;
+
+/* helpers */
+function uid(){ return Math.floor(Math.random()*1e9).toString(36); }
+function findById(id){ return battle.find(p=>p.id===id); }
+
+/* ====== Rendering / DOM updates ====== */
+const battleBody = document.getElementById('battleBody');
+const trackerList = document.getElementById('trackerList');
+const roundCounterEl = document.getElementById('roundCounter');
+const overlay = document.getElementById('overlay');
+const actionModal = document.getElementById('actionModal');
+const abilityModal = document.getElementById('abilityModal');
+const effectModal = document.getElementById('effectModal');
+const deathSaveModal = document.getElementById('deathSaveModal');
+
+function renderAll(){
+  battle.sort((a,b)=> b.initiative - a.initiative);
+  if(battle.length===0) currentIndex=0;
+  if(currentIndex >= battle.length) currentIndex = Math.max(0,battle.length-1);
+
+  battleBody.innerHTML = '';
+  battle.forEach((p, idx) => {
+    const tr = document.createElement('tr');
+    if(idx === currentIndex) tr.classList.add('row-active');
+    if(p.faction === 'Игрок') tr.classList.add('player-row');
+    else if(p.faction === 'НПС') tr.classList.add('npc-row');
+    else if(p.faction === 'Босс') tr.classList.add('boss-row');
+    
+    if(p.hpCurr <= 0) tr.classList.add('dead');
+
+    // HP display - для боссов показываем только общий нанесенный урон
+    let hpDisplay = '';
+    if(p.faction === 'Босс') {
+      const totalDamage = p.totalDamage || 0;
+      hpDisplay = `<td><div class="boss-damage">Урон: ${totalDamage}</div></td>`;
+    } else {
+      const hpBar = createBar(p.hpCurr, p.hpMax, 'hp', p.id);
+      hpDisplay = `<td>${hpBar}<div class="small" style="margin-top:4px">${p.hpCurr}/${p.hpMax}</div></td>`;
+    }
+
+    // MP display
+    const mpBar = createBar(p.mpCurr, p.mpMax, 'mp', p.id);
+    const mpDisplay = `<td>${mpBar}<div class="small" style="margin-top:4px">${p.mpCurr}/${p.mpMax}</div></td>`;
+
+    // Characteristics
+    const stats = p.characteristics || { strength:10, dexterity:10, constitution:10, intelligence:10, will:10, charisma:10 };
+    const statsDisplay = `
+      <td>
+        <div class="stats-grid">
+          <div class="stat-item"><span>СИЛ:</span><span>${stats.strength}</span></div>
+          <div class="stat-item"><span>ЛОВ:</span><span>${stats.dexterity}</span></div>
+          <div class="stat-item"><span>ТЕЛ:</span><span>${stats.constitution}</span></div>
+          <div class="stat-item"><span>ИНТ:</span><span>${stats.intelligence}</span></div>
+          <div class="stat-item"><span>ВОЛ:</span><span>${stats.will}</span></div>
+          <div class="stat-item"><span>ХАР:</span><span>${stats.charisma}</span></div>
+        </div>
+        <button onclick="editCharacteristics('${p.id}')" class="small">Редактировать</button>
+      </td>
+    `;
+
+    // AC & Skills
+    const acSkills = `
+      <td>
+        <div><strong>AC:</strong> ${p.ac || 10}</div>
+        <div class="small" style="margin-top:4px;text-align:left">${p.skills || 'Нет навыков'}</div>
+        <button onclick="editACSkills('${p.id}')" class="small">Редактировать</button>
+      </td>
+    `;
+
+    // Actions columns
+    const attacksTd = createActionsColumn(p, 'attacks');
+    const skillsTd = createActionsColumn(p, 'abilities');
+    const spellsTd = createActionsColumn(p, 'spells');
+
+    // Statuses - показываем оставшееся время
+    const statusesHtml = p.statuses.map((s, idx)=>`
+      <span class="status-chip">
+        ${escapeHtml(s.name)} 
+        ${formatDuration(s)}
+        <button class="small" onclick="removeStatus('${p.id}',${idx})">x</button>
+      </span>
+    `).join('');
+
+    // Death saves display
+    const deathSavesHtml = p.hpCurr <= 0 && p.faction === 'Игрок' ? `
+      <div class="death-saves">
+        ${Array(3).fill().map((_, i) => 
+          `<div class="death-save ${i < (p.deathSaveSuccess || 0) ? 'success' : ''}"></div>`
+        ).join('')}
+        ${Array(3).fill().map((_, i) => 
+          `<div class="death-save ${i < (p.deathSaveFail || 0) ? 'fail' : ''}"></div>`
+        ).join('')}
+      </div>
+    ` : '';
+
+    const statusesTd = `
+      <td>
+        ${statusesHtml}
+        ${deathSavesHtml}
+        <div style="margin-top:6px">
+          <button onclick="addStatusPrompt('${p.id}')" class="small">+ Статус</button>
+          ${p.hpCurr <= 0 && p.faction === 'Игрок' ? 
+            `<button onclick="deathSavePrompt('${p.id}')" class="small success">Спасбросок</button>` : ''}
+          <button onclick="removeAllStatuses('${p.id}')" class="small danger">Очистить</button>
+        </div>
+      </td>
+    `;
+
+    // Controls
+    const ctrlTd = `
+      <td class="actions-row">
+        <div class="quick-actions">
+          <button onclick="quickDamage('${p.id}', 5)">-5HP</button>
+          <button onclick="quickDamage('${p.id}', 10)">-10HP</button>
+          <button onclick="quickHeal('${p.id}', 5)">+5HP</button>
+          <button onclick="quickHeal('${p.id}', 10)">+10HP</button>
+        </div>
+        <button onclick="openActionModal('${p.id}','attack')">Атака</button>
+        <button onclick="openActionModal('${p.id}','ability')">Умение</button>
+        <button onclick="openActionModal('${p.id}','spell')">Заклинание</button>
+        <button onclick="manualMove('${p.id}')">Перемещение</button>
+        <button onclick="deleteParticipant('${p.id}')" class="danger">Удалить</button>
+      </td>
+    `;
+
+    tr.innerHTML = `
+      <td>${idx+1}</td>
+      <td><input type="number" value="${p.initiative}" onchange="onInitiativeEdit('${p.id}',this.value)"></td>
+      <td><input type="text" value="${escapeHtml(p.name)}" onchange="onNameEdit('${p.id}',this.value)"></td>
+      <td>
+        <select onchange="onFactionChange('${p.id}',this.value)">
+          <option ${p.faction==='Игрок'?'selected':''}>Игрок</option>
+          <option ${p.faction==='НПС'?'selected':''}>НПС</option>
+          <option ${p.faction==='Босс'?'selected':''}>Босс</option>
+        </select>
+      </td>
+      ${hpDisplay}
+      ${mpDisplay}
+      ${statsDisplay}
+      ${acSkills}
+      ${attacksTd}
+      ${skillsTd}
+      ${spellsTd}
+      ${statusesTd}
+      ${ctrlTd}
+    `;
+    battleBody.appendChild(tr);
+  });
+
+  renderTracker();
+  roundCounterEl.textContent = roundCounter;
+}
+
+function formatDuration(status) {
+  let result = '';
+  if (status.durationRounds !== undefined && status.durationRounds > 0) {
+    result += `[${status.durationRounds}р]`;
+  }
+  if (status.durationTurns !== undefined && status.durationTurns > 0) {
+    if (result) result += ' ';
+    result += `[${status.durationTurns}х]`;
+  }
+  return result;
+}
+
+function createActionsColumn(p, type) {
+  const actions = p[type] || [];
+  const typeNames = { attacks: 'Атаки', abilities: 'Умения', spells: 'Заклинания' };
+  
+  return `
+    <td>
+      ${actions.map((a,i)=>`
+        <div class="small">
+          ${escapeHtml(a.name)}
+          ${a.cd?` (CD:${a.cdRem || 0}/${a.cd})`:''}
+          ${a.once?'[1/боев]':''}
+          <button onclick="useAction('${p.id}','${type}',${i})" class="small">⚡</button>
+          <button onclick="editAction('${p.id}','${type}',${i})" class="small">✎</button>
+          <button onclick="deleteAction('${p.id}','${type}',${i})" class="small">-</button>
+        </div>
+      `).join('')}
+      <div><button onclick="openActionEditor('${p.id}','${type}')">+ ${typeNames[type]}</button></div>
+    </td>
+  `;
+}
+
+function renderTracker(){
+  trackerList.innerHTML = '';
+  battle.forEach((p, idx)=>{
+    const div = document.createElement('div');
+    let className = 'tracker-row';
+    if(idx===currentIndex) className += ' active';
+    if(p.faction === 'Игрок') className += ' player';
+    else if(p.faction === 'НПС') className += ' npc';
+    else if(p.faction === 'Босс') className += ' boss';
+    if(p.hpCurr <= 0) className += ' dead';
+    
+    div.className = className;
+    div.innerHTML = `<div style="font-weight:600">${escapeHtml(p.name)}</div><div class="small">${p.initiative}</div>`;
+    div.onclick = ()=>{ currentIndex = idx; renderAll(); };
+    trackerList.appendChild(div);
+  });
+}
+
+function createBar(curr,max,type,id){
+  const wrap = document.createElement('div');
+  wrap.className = (type==='hp'?'hp-bar':'mp-bar');
+  const fill = document.createElement('div');
+  fill.className = (type==='hp'?'hp-fill':'mp-fill');
+  let pct = max>0? (curr / max * 100):0;
+  pct = Math.max(0, Math.min(100, pct));
+  fill.style.width = pct + '%';
+  if(type==='hp'){
+    const ratio = curr/max;
+    if(ratio <= 0.2) fill.classList.add('crit');
+    else if(ratio <= 0.5) fill.classList.add('warn');
+  }
+  wrap.appendChild(fill);
+  const container = document.createElement('div');
+  container.appendChild(wrap);
+  
+  // Добавляем обработчик событий на контейнер
+  container.onclick = (ev) => {
+    ev.stopPropagation();
+    editBar(type, id);
+  };
+  
+  return container.innerHTML;
+}
+
+// Делегирование событий для кликов по полоскам HP/MP
+document.addEventListener('click', function(ev) {
+  if (ev.target.closest('.hp-bar') || ev.target.closest('.mp-bar')) {
+    const bar = ev.target.closest('.hp-bar') || ev.target.closest('.mp-bar');
+    const type = bar.classList.contains('hp-bar') ? 'hp' : 'mp';
+    const id = bar.closest('tr')?.querySelector('input[type="text"]')?.value ? 
+               battle.find(p => p.name === bar.closest('tr').querySelector('input[type="text"]').value)?.id : null;
+    if (id) {
+      editBar(type, id);
+    }
+  }
+});
+
+/* ====== Quick actions ====== */
+function quickDamage(id, amount){
+  const p = findById(id);
+  if(!p) return;
+  
+  if(p.faction === 'Босс') {
+    p.totalDamage = (p.totalDamage || 0) + amount;
+  } else {
+    p.hpCurr = Math.max(0, p.hpCurr - amount);
+  }
+  
+  checkDeath(p);
+  log(`⚔️ ${p.name} получает ${amount} урона`);
+  renderAll();
+}
+
+function quickHeal(id, amount){
+  const p = findById(id);
+  if(!p) return;
+  
+  if(p.faction !== 'Босс') {
+    p.hpCurr = Math.min(p.hpMax, p.hpCurr + amount);
+    if(p.hpCurr > 0) {
+      p.statuses = p.statuses.filter(s => s.name !== 'Мертв');
+      // Сбрасываем спасброски при лечении
+      p.deathSaveSuccess = 0;
+      p.deathSaveFail = 0;
+    }
+  }
+  
+  log(`❤️ ${p.name} восстанавливает ${amount} HP`);
+  renderAll();
+}
+
+/* ====== Death mechanics ====== */
+function checkDeath(p) {
+  if(p.faction !== 'Босс' && p.hpCurr <= 0 && !p.statuses.find(s => s.name === 'Мертв')) {
+    p.statuses.push({name: 'Мертв', durationRounds: 0, durationTurns: 0});
+    p.deathSaveSuccess = 0;
+    p.deathSaveFail = 0;
+    log(`💀 ${p.name} умирает! Требуются спасброски от смерти.`);
+  }
+}
+
+function deathSavePrompt(id) {
+  const p = findById(id);
+  if(!p || p.hpCurr > 0) return;
+  
+  document.getElementById('deathSaveName').textContent = p.name;
+  document.getElementById('deathSaveResult').value = 'success';
+  
+  overlay.style.display = 'block';
+  deathSaveModal.style.display = 'block';
+  currentDeathSaveTarget = id;
+}
+
+function applyDeathSave() {
+  const p = findById(currentDeathSaveTarget);
+  if(!p) return;
+  
+  const result = document.getElementById('deathSaveResult').value;
+  
+  switch(result) {
+    case 'success':
+      p.deathSaveSuccess = (p.deathSaveSuccess || 0) + 1;
+      log(`🎲 ${p.name}: успешный спасбросок от смерти (${p.deathSaveSuccess}/3)`);
+      break;
+    case 'fail':
+      p.deathSaveFail = (p.deathSaveFail || 0) + 1;
+      log(`💀 ${p.name}: провальный спасбросок от смерти (${p.deathSaveFail}/3)`);
+      break;
+    case 'crit':
+      p.deathSaveSuccess = (p.deathSaveSuccess || 0) + 2;
+      log(`🎲 ${p.name}: КРИТ успешный спасбросок от смерти (${p.deathSaveSuccess}/3)`);
+      break;
+    case 'critfail':
+      p.deathSaveFail = (p.deathSaveFail || 0) + 2;
+      log(`💀 ${p.name}: КРИТ провальный спасбросок от смерти (${p.deathSaveFail}/3)`);
+      break;
+  }
+  
+  // Проверяем условия стабилизации/смерти
+  if(p.deathSaveSuccess >= 3) {
+    p.statuses = p.statuses.filter(s => s.name !== 'Мертв');
+    p.hpCurr = 1;
+    p.deathSaveSuccess = 0;
+    p.deathSaveFail = 0;
+    log(`✨ ${p.name} стабилизирован и приходит в сознание с 1 HP!`);
+  } else if(p.deathSaveFail >= 3) {
+    log(`☠️ ${p.name} окончательно умирает!`);
+    // Можно добавить специальный статус для окончательной смерти
+  }
+  
+  closeDeathSaveModal();
+  renderAll();
+}
+
+function closeDeathSaveModal() {
+  currentDeathSaveTarget = null;
+  overlay.style.display = 'none';
+  deathSaveModal.style.display = 'none';
+}
+
+function resurrect(id) {
+  const p = findById(id);
+  if(!p) return;
+  p.statuses = p.statuses.filter(s => s.name !== 'Мертв');
+  if(p.faction !== 'Босс') {
+    p.hpCurr = Math.max(1, p.hpCurr);
+  }
+  p.deathSaveSuccess = 0;
+  p.deathSaveFail = 0;
+  log(`✨ ${p.name} воскрешен!`);
+  renderAll();
+}
+
+/* ====== Editing handlers ====== */
+function onInitiativeEdit(id,val){
+  const p = findById(id);
+  if(!p) return;
+  const numVal = parseInt(val);
+  if(isNaN(numVal)) {
+    alert("Инициатива должна быть числом!");
+    return;
+  }
+  p.initiative = numVal;
+  renderAll();
+}
+
+function onNameEdit(id,val){
+  const p = findById(id);
+  if(p) p.name = val;
+  renderAll();
+}
+
+function onFactionChange(id,val){
+  const p = findById(id);
+  if(p) {
+    p.faction = val;
+    // Для боссов инициализируем totalDamage если его нет
+    if(val === 'Босс' && p.totalDamage === undefined) {
+      p.totalDamage = 0;
+    }
+  }
+  renderAll();
+}
+
+function editBar(type,id){
+  const p = findById(id);
+  if(!p) return;
+  
+  if(p.faction === 'Босс' && type === 'hp') {
+    const damage = parseInt(prompt(`Общий нанесенный урон для ${p.name}:`, p.totalDamage || 0)) || 0;
+    p.totalDamage = damage;
+  } else {
+    const curr = prompt(`Текущее ${type.toUpperCase()} для ${p.name}:`, type==='hp'?p.hpCurr:p.mpCurr);
+    if(curr !== null) { 
+      const currNum = parseInt(curr);
+      if(isNaN(currNum)) {
+        alert("Значение должно быть числом!");
+        return;
+      }
+      if(type==='hp') {
+        p.hpCurr = Math.max(0, Math.min(p.hpMax, currNum));
+        checkDeath(p);
+      } else {
+        p.mpCurr = Math.max(0, Math.min(p.mpMax, currNum));
+      }
+    }
+    
+    const max = prompt(`Максимальное ${type.toUpperCase()} для ${p.name}:`, type==='hp'?p.hpMax:p.mpMax);
+    if(max !== null) { 
+      const maxNum = parseInt(max);
+      if(isNaN(maxNum) || maxNum < 1) {
+        alert("Максимальное значение должно быть числом больше 0!");
+        return;
+      }
+      if(type==='hp') {
+        p.hpMax = Math.max(1, maxNum);
+        p.hpCurr = Math.min(p.hpCurr, p.hpMax);
+      } else {
+        p.mpMax = Math.max(1, maxNum);
+        p.mpCurr = Math.min(p.mpCurr, p.mpMax);
+      }
+    }
+  }
+  
+  renderAll();
+}
+
+function editCharacteristics(id){
+  const p = findById(id);
+  if(!p) return;
+  
+  const stats = p.characteristics || { strength:10, dexterity:10, constitution:10, intelligence:10, will:10, charisma:10 };
+  
+  const newStr = parseInt(prompt("Сила:", stats.strength)) || 10;
+  const newDex = parseInt(prompt("Ловкость:", stats.dexterity)) || 10;
+  const newCon = parseInt(prompt("Выносливость:", stats.constitution)) || 10;
+  const newInt = parseInt(prompt("Интеллект:", stats.intelligence)) || 10;
+  const newWill = parseInt(prompt("Воля:", stats.will)) || 10;
+  const newCha = parseInt(prompt("Харизма:", stats.charisma)) || 10;
+  
+  p.characteristics = {
+    strength: newStr,
+    dexterity: newDex,
+    constitution: newCon,
+    intelligence: newInt,
+    will: newWill,
+    charisma: newCha
+  };
+  
+  renderAll();
+}
+
+function editACSkills(id){
+  const p = findById(id);
+  if(!p) return;
+  
+  const newAC = parseInt(prompt("Класс брони (AC):", p.ac || 10)) || 10;
+  const newSkills = prompt("Навыки (через запятую):", p.skills || "");
+  
+  p.ac = newAC;
+  p.skills = newSkills;
+  
+  renderAll();
+}
+
+/* ====== Participants management ====== */
+function addParticipant(){
+  const name = prompt("Имя участника:","Новый");
+  if(!name) return;
+  const p = {
+    id: uid(),
+    initiative: 0,
+    name: name,
+    faction: 'Игрок',
+    hpMax: 20, hpCurr: 20,
+    mpMax: 10, mpCurr: 10,
+    ac: 10,
+    skills: "",
+    characteristics: { strength:10, dexterity:10, constitution:10, intelligence:10, will:10, charisma:10 },
+    attacks: [],
+    abilities: [],
+    spells: [],
+    statuses: []
+  };
+  battle.push(p);
+  renderAll();
+}
+
+function deleteParticipant(id){
+  const p = findById(id);
+  if(!p) return;
+  
+  if(!confirm(`Удалить участника "${p.name}"?`)) return;
+  const idx = battle.findIndex(x=>x.id===id);
+  if(idx>=0) battle.splice(idx,1);
+  if(currentIndex >= battle.length) currentIndex = Math.max(0, battle.length-1);
+  renderAll();
+}
+
+function manualMove(id){
+  const p = findById(id);
+  if(!p) return;
+  
+  const action = prompt(`Действие перемещения для ${p.name}:`, "перемещается на 5 клеток вперед");
+  if(action !== null && action.trim() !== "") {
+    log(`🔄 ${p.name} ${action}`);
+  }
+}
+
+/* ====== Actions system ====== */
+function useAction(charId, type, idx){
+  const p = findById(charId);
+  const arr = p[type];
+  if(!arr || !arr[idx]) return;
+  
+  const action = arr[idx];
+  currentAction = { charId, type, index: idx, action };
+  openActionModal(charId, type);
+}
+
+function openActionModal(actorId, forceType){
+  const actor = findById(actorId);
+  if(!actor) return;
+  
+  currentAction = { charId: actorId, type: forceType };
+  document.getElementById('actorName').textContent = actor.name;
+  document.getElementById('actionNameDisplay').textContent = currentAction.action ? currentAction.action.name : 'Новое действие';
+  
+  // Build targets list
+  const targetsList = document.getElementById('targetsList');
+  targetsList.innerHTML = '';
+  battle.forEach(p=>{
+    const row = document.createElement('div');
+    row.innerHTML = `<label><input type="checkbox" value="${p.id}" onchange="onTargetCheckChange()"> ${escapeHtml(p.name)} (${p.faction})</label>`;
+    targetsList.appendChild(row);
+  });
+  
+  // Clear target sections
+  document.getElementById('targetSections').innerHTML = '';
+  
+  overlay.style.display = 'block';
+  actionModal.style.display = 'block';
+}
+
+function onTargetCheckChange() {
+  const targetSections = document.getElementById('targetSections');
+  targetSections.innerHTML = '';
+  
+  const checkedTargets = Array.from(document.querySelectorAll('#targetsList input:checked')).map(cb => cb.value);
+  
+  checkedTargets.forEach(targetId => {
+    const target = findById(targetId);
+    if(!target) return;
+    
+    const section = document.createElement('div');
+    section.className = 'target-section';
+    section.innerHTML = `
+      <h4>Цель: ${escapeHtml(target.name)}</h4>
+      <div style="margin-bottom:8px">
+        <label>Результат проверки:</label>
+        <select id="checkResult_${targetId}">
+          <option value="success">Успех</option>
+          <option value="fail">Провал</option>
+          <option value="crit">Крит успех</option>
+          <option value="critfail">Крит провал</option>
+        </select>
+      </div>
+      <div>
+        <label>Эффекты для этой цели:</label>
+        <div id="effectsList_${targetId}"></div>
+        <button onclick="addEffectForTarget('${targetId}')" class="small" style="margin-top:6px">+ Добавить эффект</button>
+      </div>
+    `;
+    
+    targetSections.appendChild(section);
+  });
+}
+
+function addEffectForTarget(targetId) {
+  currentEffectTarget = targetId;
+  const target = findById(targetId);
+  document.getElementById('effectTargetName').textContent = target.name;
+  document.getElementById('effectType').value = 'damage';
+  onEffectTypeChange();
+  overlay.style.display = 'block';
+  effectModal.style.display = 'block';
+}
+
+function editEffectForTarget(targetId, index) {
+  currentEffectTarget = targetId;
+  const effects = JSON.parse(document.getElementById(`effectsList_${targetId}`).dataset.effects || '[]');
+  currentEditingEffect = { index, effect: effects[index] };
+  const target = findById(targetId);
+  document.getElementById('effectTargetName').textContent = target.name;
+  document.getElementById('effectType').value = currentEditingEffect.effect.type;
+  onEffectTypeChange();
+  overlay.style.display = 'block';
+  effectModal.style.display = 'block';
+}
+
+function removeEffectForTarget(targetId, index) {
+  const effects = JSON.parse(document.getElementById(`effectsList_${targetId}`).dataset.effects || '[]');
+  effects.splice(index, 1);
+  updateEffectsListForTarget(targetId, effects);
+}
+
+function onEffectTypeChange(){
+  const type = document.getElementById('effectType').value;
+  const paramsDiv = document.getElementById('effectParams');
+  let html = '';
+  
+  switch(type) {
+    case 'damage':
+    case 'heal':
+    case 'mp_restore':
+      html = `
+        <label>Количество:</label>
+        <input type="number" id="effectValue" value="${currentEditingEffect ? currentEditingEffect.effect.value : '0'}">
+      `;
+      break;
+    case 'status_add':
+      html = `
+        <label>Название статуса:</label>
+        <input type="text" id="statusName" value="${currentEditingEffect ? currentEditingEffect.effect.name : ''}">
+        <div class="duration-inputs">
+          <div>
+            <label>Длительность (раунды):</label>
+            <input type="number" id="durationRounds" value="${currentEditingEffect ? currentEditingEffect.effect.durationRounds || '0' : '0'}">
+          </div>
+          <div>
+            <label>Длительность (ходы):</label>
+            <input type="number" id="durationTurns" value="${currentEditingEffect ? currentEditingEffect.effect.durationTurns || '0' : '0'}">
+          </div>
+        </div>
+      `;
+      break;
+    case 'status_remove':
+      html = `
+        <label>Название статуса:</label>
+        <input type="text" id="statusName" value="${currentEditingEffect ? currentEditingEffect.effect.name : ''}">
+      `;
+      break;
+    case 'push':
+    case 'grapple':
+    case 'prone':
+      html = `<div class="small muted">Эффект будет применен автоматически</div>`;
+      break;
+    case 'resurrect':
+      html = `<div class="small muted">Снимает статус смерти и восстанавливает 1 HP</div>`;
+      break;
+  }
+  
+  paramsDiv.innerHTML = html;
+  
+  // Fill existing values if editing
+  if(currentEditingEffect) {
+    const effect = currentEditingEffect.effect;
+    if(effect.value !== undefined) document.getElementById('effectValue').value = effect.value;
+    if(effect.name) document.getElementById('statusName').value = effect.name;
+    if(effect.durationRounds !== undefined) document.getElementById('durationRounds').value = effect.durationRounds;
+    if(effect.durationTurns !== undefined) document.getElementById('durationTurns').value = effect.durationTurns;
+  }
+}
+
+function saveEffect(){
+  const type = document.getElementById('effectType').value;
+  let effect = { type };
+  
+  switch(type) {
+    case 'damage':
+    case 'heal':
+    case 'mp_restore':
+      effect.value = parseInt(document.getElementById('effectValue').value) || 0;
+      break;
+    case 'status_add':
+      effect.name = document.getElementById('statusName').value.trim();
+      effect.durationRounds = parseInt(document.getElementById('durationRounds').value) || 0;
+      effect.durationTurns = parseInt(document.getElementById('durationTurns').value) || 0;
+      break;
+    case 'status_remove':
+      effect.name = document.getElementById('statusName').value.trim();
+      break;
+  }
+  
+  const effectsList = document.getElementById(`effectsList_${currentEffectTarget}`);
+  const effects = JSON.parse(effectsList.dataset.effects || '[]');
+  
+  if(currentEditingEffect) {
+    effects[currentEditingEffect.index] = effect;
+  } else {
+    effects.push(effect);
+  }
+  
+  updateEffectsListForTarget(currentEffectTarget, effects);
+  closeEffectModal();
+}
+
+function updateEffectsListForTarget(targetId, effects) {
+  const effectsList = document.getElementById(`effectsList_${targetId}`);
+  effectsList.dataset.effects = JSON.stringify(effects);
+  
+  effectsList.innerHTML = effects.map((effect, index) => {
+    let description = '';
+    switch(effect.type) {
+      case 'damage': description = `Урон: ${effect.value}`; break;
+      case 'heal': description = `Лечение: ${effect.value}`; break;
+      case 'mp_restore': description = `Восстановление MP: ${effect.value}`; break;
+      case 'status_add': 
+        description = `Наложить: ${effect.name}`;
+        if (effect.durationRounds > 0) description += ` [${effect.durationRounds}р]`;
+        if (effect.durationTurns > 0) description += ` [${effect.durationTurns}х]`;
+        break;
+      case 'status_remove': description = `Снять: ${effect.name}`; break;
+      case 'push': description = `Толчок`; break;
+      case 'grapple': description = `Захват`; break;
+      case 'prone': description = `Опустить ниц`; break;
+      case 'resurrect': description = `Воскрешение`; break;
+    }
+    
+    return `
+      <div class="effect-item">
+        <div>${description}</div>
+        <div class="effect-controls">
+          <button onclick="editEffectForTarget('${targetId}', ${index})" class="small">✎</button>
+          <button onclick="removeEffectForTarget('${targetId}', ${index})" class="small danger">-</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function applyActionModal(){
+  const actor = findById(currentAction.charId);
+  if(!actor) return;
+  
+  const checkedTargets = Array.from(document.querySelectorAll('#targetsList input:checked')).map(cb => cb.value);
+  if(checkedTargets.length === 0) {
+    alert('Выберите хотя бы одну цель');
+    return;
+  }
+  
+  // Apply effects to each target
+  checkedTargets.forEach(targetId => {
+    const target = findById(targetId);
+    const checkResult = document.getElementById(`checkResult_${targetId}`).value;
+    const effects = JSON.parse(document.getElementById(`effectsList_${targetId}`).dataset.effects || '[]');
+    
+    if(effects.length === 0) {
+      log(`🎯 ${actor.name} → ${target.name}: ${checkResult} (без эффектов)`);
+      return;
+    }
+    
+    // Apply effects based on check result
+    effects.forEach(effect => {
+      applyEffect(actor, target, effect, checkResult);
+    });
+    
+    log(`🎯 ${actor.name} → ${target.name}: ${checkResult}`);
+  });
+  
+  closeModal();
+  renderAll();
+}
+
+function applyEffect(actor, target, effect, checkResult) {
+  // Если проверка провал или крит провал - не применяем эффекты (кроме некоторых)
+  if((checkResult === 'fail' || checkResult === 'critfail') && 
+     effect.type !== 'heal' && effect.type !== 'mp_restore' && effect.type !== 'resurrect') {
+    return;
+  }
+  
+  let finalValue = effect.value || 0;
+  
+  // Модификаторы для критов
+  if(checkResult === 'crit') {
+    finalValue = Math.ceil(finalValue * 1.5);
+  } else if(checkResult === 'critfail') {
+    // Крит провал может иметь особые эффекты
+    if(effect.type === 'heal' || effect.type === 'mp_restore') {
+      finalValue = Math.floor(finalValue * 0.5);
+    }
+  }
+  
+  switch(effect.type) {
+    case 'damage':
+      if(target.faction === 'Босс') {
+        target.totalDamage = (target.totalDamage || 0) + finalValue;
+      } else {
+        target.hpCurr = Math.max(0, target.hpCurr - finalValue);
+      }
+      checkDeath(target);
+      log(`⚔️ ${actor.name} наносит ${finalValue} урона ${target.name}`);
+      break;
+    case 'heal':
+      if(target.faction !== 'Босс') {
+        target.hpCurr = Math.min(target.hpMax, target.hpCurr + finalValue);
+        if(target.hpCurr > 0) {
+          target.statuses = target.statuses.filter(s => s.name !== 'Мертв');
+          target.deathSaveSuccess = 0;
+          target.deathSaveFail = 0;
+        }
+      }
+      log(`❤️ ${actor.name} лечит ${target.name} на ${finalValue} HP`);
+      break;
+    case 'mp_restore':
+      target.mpCurr = Math.min(target.mpMax, target.mpCurr + finalValue);
+      log(`🔵 ${actor.name} восстанавливает ${finalValue} MP ${target.name}`);
+      break;
+    case 'status_add':
+      // Добавляем текущий раунд и ход для отслеживания длительности
+      const status = {
+        name: effect.name, 
+        durationRounds: effect.durationRounds || 0,
+        durationTurns: effect.durationTurns || 0,
+        appliedRound: roundCounter,
+        appliedTurn: totalTurns
+      };
+      target.statuses.push(status);
+      log(`📝 ${actor.name} накладывает "${effect.name}" на ${target.name}`);
+      break;
+    case 'status_remove':
+      target.statuses = target.statuses.filter(s => s.name !== effect.name);
+      log(`🧹 ${actor.name} снимает эффекты "${effect.name}" с ${target.name}`);
+      break;
+    case 'push':
+      log(`👊 ${actor.name} толкает ${target.name}`);
+      break;
+    case 'grapple':
+      log(`🤼 ${actor.name} захватывает ${target.name}`);
+      break;
+    case 'prone':
+      log(`⬇️ ${actor.name} опускает ${target.name} ниц`);
+      break;
+    case 'resurrect':
+      target.statuses = target.statuses.filter(s => s.name !== 'Мертв');
+      if(target.faction !== 'Босс') {
+        target.hpCurr = Math.max(1, target.hpCurr);
+      }
+      target.deathSaveSuccess = 0;
+      target.deathSaveFail = 0;
+      log(`✨ ${actor.name} воскрешает ${target.name}!`);
+      break;
+  }
+}
+
+/* ====== Ability editor ====== */
+let abilityEditing = null;
+
+function openActionEditor(charId, type){
+  abilityEditing = {charId, type, index:null};
+  document.getElementById('abilityTitle').textContent = 'Добавить действие';
+  document.getElementById('abName').value = '';
+  document.getElementById('abType').value = type==='attacks'?'attack':type==='abilities'?'ability':'spell';
+  document.getElementById('abCD').value = 0;
+  document.getElementById('abOnce').value = 0;
+  document.getElementById('abDescription').value = '';
+  showAbilityModal();
+}
+
+function editAction(charId, type, idx){
+  const p = findById(charId);
+  const arr = p[type];
+  if(!arr || !arr[idx]) return;
+  abilityEditing = {charId, type, index:idx};
+  const a = arr[idx];
+  document.getElementById('abilityTitle').textContent = 'Редактировать действие';
+  document.getElementById('abName').value = a.name;
+  document.getElementById('abType').value = a.kind || (type==='attacks'?'attack':type==='abilities'?'ability':'spell');
+  document.getElementById('abCD').value = a.cd || 0;
+  document.getElementById('abOnce').value = a.once?1:0;
+  document.getElementById('abDescription').value = a.description||'';
+  showAbilityModal();
+}
+
+function deleteAction(charId, type, idx){
+  const p = findById(charId);
+  const arr = p[type];
+  if(!arr || !arr[idx]) return;
+  if(!confirm('Удалить действие?')) return;
+  arr.splice(idx,1);
+  renderAll();
+}
+
+function saveAbility(){
+  const name = document.getElementById('abName').value.trim();
+  const kind = document.getElementById('abType').value;
+  const cd = parseInt(document.getElementById('abCD').value) || 0;
+  const once = document.getElementById('abOnce').value==='1';
+  const description = document.getElementById('abDescription').value.trim();
+  
+  if(!name){ alert('Введите имя'); return; }
+  
+  const {charId,type,index} = abilityEditing;
+  const p = findById(charId);
+  const arr = p[type];
+  const item = { name, kind, cd, cdRem:0, once, used:false, description };
+  
+  if(index===null) arr.push(item);
+  else arr[index] = {...arr[index], ...item};
+  
+  closeAbilityModal();
+  renderAll();
+}
+
+/* ====== Status management ====== */
+function addStatusPrompt(charId){
+  const name = prompt('Название статуса:','');
+  if(!name) return;
+  const durationRounds = parseInt(prompt('Длительность в раундах (0 = бесконечно):','0')) || 0;
+  const durationTurns = parseInt(prompt('Длительность в ходах (0 = бесконечно):','0')) || 0;
+  const p = findById(charId);
+  p.statuses.push({
+    name, 
+    durationRounds,
+    durationTurns,
+    appliedRound: roundCounter,
+    appliedTurn: totalTurns
+  });
+  renderAll();
+}
+
+function removeStatus(charId, idx){
+  const p = findById(charId);
+  if(p && p.statuses[idx]) p.statuses.splice(idx,1);
+  renderAll();
+}
+
+function removeAllStatuses(charId){
+  const p = findById(charId);
+  if(p && confirm('Удалить все статусы?')) {
+    p.statuses = [];
+    renderAll();
+  }
+}
+
+/* ====== Modal controls ====== */
+function showAbilityModal(){ 
+  overlay.style.display='block'; 
+  abilityModal.style.display='block'; 
+}
+
+function closeAbilityModal(){ 
+  abilityEditing=null; 
+  overlay.style.display='none'; 
+  abilityModal.style.display='none'; 
+}
+
+function closeEffectModal(){ 
+  currentEditingEffect=null; 
+  currentEffectTarget=null;
+  overlay.style.display='none'; 
+  effectModal.style.display='none'; 
+}
+
+function closeModal(){
+  currentAction = null;
+  overlay.style.display='none';
+  actionModal.style.display='none';
+}
+
+/* ====== Round and turn handling ====== */
+function endRound(){
+  roundCounter++;
+  totalTurns = 0; // Сбрасываем счетчик ходов при новом раунде
+  
+  // Уменьшаем длительность статусов в раундах
+  battle.forEach(p=>{
+    p.statuses.forEach(s=>{ 
+      if(s.durationRounds > 0) s.durationRounds--;
+    });
+    
+    // Удаляем статусы с истекшей длительностью
+    p.statuses = p.statuses.filter(s => 
+      (s.durationRounds === undefined || s.durationRounds > 0) || 
+      (s.durationTurns === undefined || s.durationTurns > 0)
+    );
+    
+    // Cooldowns
+    ['abilities','spells'].forEach(type=>{
+      p[type].forEach(a=>{ 
+        if(a.cdRem > 0) a.cdRem--; 
+      });
+    });
+  });
+  
+  log(`🎲 Раунд ${roundCounter-1} завершён. Начат раунд ${roundCounter}.`);
+  renderAll();
+}
+
+function nextTurn(){
+  if (battle.length === 0) return;
+  
+  totalTurns++; // Увеличиваем общий счетчик ходов
+  
+  // Уменьшаем длительность статусов в ходах
+  battle.forEach(p=>{
+    p.statuses.forEach(s=>{ 
+      if(s.durationTurns > 0) s.durationTurns--;
+    });
+    
+    // Удаляем статусы с истекшей длительностью
+    p.statuses = p.statuses.filter(s => 
+      (s.durationRounds === undefined || s.durationRounds > 0) || 
+      (s.durationTurns === undefined || s.durationTurns > 0)
+    );
+  });
+  
+  currentIndex++;
+  if(currentIndex >= battle.length) {
+    currentIndex = 0;
+    endRound();
+  } else {
+    renderAll();
+  }
+}
+
+function prevTurn(){
+  if (battle.length === 0) return;
+  currentIndex--;
+  if(currentIndex < 0) currentIndex = battle.length - 1;
+  renderAll();
+}
+
+function resetRounds(){
+  if(!confirm('Новый бой: обнулить счётчик раундов?')) return;
+  roundCounter = 1;
+  totalTurns = 0;
+  roundCounterEl.textContent = roundCounter;
+  battle.forEach(p=>{
+    p.abilities.forEach(a=>{ a.used = false; a.cdRem = 0; });
+    p.spells.forEach(a=>{ a.used = false; a.cdRem = 0; });
+    if(p.faction === 'Босс') {
+      p.totalDamage = 0;
+    }
+    p.deathSaveSuccess = 0;
+    p.deathSaveFail = 0;
+  });
+  renderAll();
+}
+
+/* ====== Rest mechanics ====== */
+function shortRest(){
+  battle.forEach(p=>{
+    if(p.faction === 'Игрок'){
+      p.hpCurr = Math.min(p.hpMax, p.hpCurr + Math.floor(p.hpMax * 0.3));
+      p.mpCurr = Math.min(p.mpMax, p.mpCurr + Math.floor(p.mpMax * 0.3));
+    }
+  });
+  log('🛌 Короткий отдых: игроки восстановили часть HP/MP');
+  renderAll();
+}
+
+function longRest(){
+  battle.forEach(p=>{
+    if(p.faction === 'Игрок'){
+      p.hpCurr = p.hpMax;
+      p.mpCurr = p.mpMax;
+      p.statuses = p.statuses.filter(s => s.name === 'Мертв'); // Сохраняем только смерть
+      p.abilities.forEach(a=>{ a.used = false; a.cdRem = 0; });
+      p.spells.forEach(a=>{ a.used = false; a.cdRem = 0; });
+      p.deathSaveSuccess = 0;
+      p.deathSaveFail = 0;
+    }
+  });
+  log('💤 Длинный отдых: игроки полностью восстановлены');
+  renderAll();
+}
+
+/* ====== Utilities ====== */
+function log(msg){
+  const logEl = document.getElementById('log');
+  const t = document.createElement('div');
+  t.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  logEl.appendChild(t);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function escapeHtml(s){ 
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); 
+}
+
+/* ====== Save/Load ====== */
+function saveState(){
+  try {
+    const state = { 
+      battle, 
+      currentIndex, 
+      roundCounter,
+      totalTurns,
+      timestamp: new Date().toISOString() 
+    };
+    localStorage.setItem('battle_state_v2', JSON.stringify(state));
+    alert('Сохранено локально');
+  } catch(e) {
+    alert('Ошибка сохранения: ' + e.message);
+  }
+}
+
+function loadState(){
+  const raw = localStorage.getItem('battle_state_v2');
+  if(!raw){ alert('Нет сохранённого состояния'); return; }
+  try{
+    const obj = JSON.parse(raw);
+    battle = obj.battle || [];
+    currentIndex = obj.currentIndex || 0;
+    roundCounter = obj.roundCounter || 1;
+    totalTurns = obj.totalTurns || 0;
+    renderAll();
+    alert('Загружено');
+  }catch(e){ alert('Ошибка загрузки: ' + e.message); }
+}
+
+/* ====== Init demo ====== */
+(function initDemo(){
+  battle = [
+    { 
+      id: uid(), 
+      initiative: 15, 
+      name:'Воин', 
+      faction:'Игрок', 
+      hpMax:30, hpCurr:27, 
+      mpMax:12, mpCurr:6,
+      ac: 18,
+      skills: 'Атлетика, Запугивание',
+      characteristics: { strength:16, dexterity:12, constitution:14, intelligence:8, will:10, charisma:13 },
+      attacks: [{name:'Меч', kind:'attack', description:'1d8+3 рубящий урон'}],
+      abilities: [{name:'Рывок', kind:'ability', cd:3, description:'Удвоенная скорость перемещения'}],
+      spells: [],
+      statuses: [] 
+    },
+    { 
+      id: uid(), 
+      initiative: 12, 
+      name:'Маг', 
+      faction:'Игрок', 
+      hpMax:22, hpCurr:22, 
+      mpMax:20, mpCurr:15,
+      ac: 12,
+      skills: 'Магия, Анализ',
+      characteristics: { strength:8, dexterity:14, constitution:10, intelligence:18, will:15, charisma:12 },
+      attacks: [],
+      abilities: [],
+      spells: [{name:'Огненный шар', kind:'spell', cd:2, description:'3d6 огненного урона, 6м радиус'}],
+      statuses: [] 
+    },
+    { 
+      id: uid(), 
+      initiative: 10, 
+      name:'Гоблин', 
+      faction:'НПС', 
+      hpMax:10, hpCurr:10, 
+      mpMax:0, mpCurr:0,
+      ac: 13,
+      skills: 'Скрытность',
+      characteristics: { strength:8, dexterity:14, constitution:10, intelligence:8, will:8, charisma:8 },
+      attacks: [{name:'Кинжал', kind:'attack', description:'1d4+2 колющий урон'}],
+      abilities: [],
+      spells: [],
+      statuses: [] 
+    },
+    { 
+      id: uid(), 
+      initiative: 8, 
+      name:'Дракон', 
+      faction:'Босс', 
+      hpMax:200, hpCurr:200, 
+      mpMax:50, mpCurr:50,
+      totalDamage: 0,
+      ac: 22,
+      skills: 'Запугивание, Восприятие',
+      characteristics: { strength:22, dexterity:10, constitution:20, intelligence:16, will:14, charisma:18 },
+      attacks: [{name:'Укус', kind:'attack', description:'2d10+6 рубящий урон'}],
+      abilities: [{name:'Огненное дыхание', kind:'ability', cd:3, description:'8d6 огненного урона, конус 15м'}],
+      spells: [],
+      statuses: [] 
+    }
+  ];
+  renderAll();
+})();
+
+</script>
+</body>
+</html>
